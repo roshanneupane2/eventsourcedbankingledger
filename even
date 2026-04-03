@@ -1,0 +1,63 @@
+// 1. Define the types of things that can happen (Events)
+type BankEvent = 
+  | { type: 'ACCOUNT_OPENED'; initialDeposit: number; timestamp: Date }
+  | { type: 'FUNDS_DEPOSITED'; amount: number; timestamp: Date }
+  | { type: 'FUNDS_WITHDRAWN'; amount: number; timestamp: Date };
+
+// 2. The Backend "Aggregate" (The logic core)
+class BankAccount {
+  private history: BankEvent[] = [];
+  private id: string;
+
+  constructor(id: string) {
+    this.id = id;
+  }
+
+  // The "Write" side: Validating and appending events
+  public applyEvent(event: BankEvent) {
+    // Logic: You can't withdraw money you don't have
+    if (event.type === 'FUNDS_WITHDRAWN') {
+      const currentBalance = this.getBalance();
+      if (currentBalance < event.amount) {
+        throw new Error("Insufficient funds! Transaction rejected.");
+      }
+    }
+    
+    this.history.push(event);
+    console.log(`Event Logged: ${event.type} (+/-${(event as any).amount || (event as any).initialDeposit})`);
+  }
+
+  // The "Read" side: Reconstructing state from history
+  public getBalance(): number {
+    return this.history.reduce((balance, event) => {
+      switch (event.type) {
+        case 'ACCOUNT_OPENED': return event.initialDeposit;
+        case 'FUNDS_DEPOSITED': return balance + event.amount;
+        case 'FUNDS_WITHDRAWN': return balance - event.amount;
+        default: return balance;
+      }
+    }, 0);
+  }
+
+  public getHistory() {
+    return [...this.history];
+  }
+}
+
+// 3. Execution Simulation
+const myAccount = new BankAccount("user_123");
+
+try {
+  myAccount.applyEvent({ type: 'ACCOUNT_OPENED', initialDeposit: 100, timestamp: new Date() });
+  myAccount.applyEvent({ type: 'FUNDS_DEPOSITED', amount: 50, timestamp: new Date() });
+  myAccount.applyEvent({ type: 'FUNDS_WITHDRAWN', amount: 30, timestamp: new Date() });
+  
+  // This one will trigger the logic check in our backend
+  // myAccount.applyEvent({ type: 'FUNDS_WITHDRAWN', amount: 500, timestamp: new Date() });
+
+  console.log("-----------------------------------");
+  console.log(`Final Calculated Balance: $${myAccount.getBalance()}`);
+  console.log(`Total Events in Audit Log: ${myAccount.getHistory().length}`);
+} catch (err) {
+  console.error(err.message);
+}
